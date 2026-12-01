@@ -32,9 +32,11 @@
   // Tracking: 'world' = Zappar world tracking with a real ground plane (the camera moves through the scene
   // and y = 0 is the actual pavement); 'instant' = instant world tracking (6DoF, ground assumed EYE below the
   // phone); 'attitude' = rotation only (demo walks, tests, fallback).
-  var tracking = params.get('track') || (demo ? 'attitude' : 'world');
+  var WEB = window.SP_ENGINE === 'web';     // ar-web.html: no Zappar; camera + motion sensors + compass + GPS
+  var tracking = WEB ? 'attitude' : (params.get('track') || (demo ? 'attitude' : 'world'));
   try { if (!params.get('track') && localStorage.getItem('spraypath.track.v2')) tracking = localStorage.getItem('spraypath.track.v2'); } catch (e) {}
   if (['world', 'instant', 'attitude'].indexOf(tracking) < 0) tracking = 'world';
+  if (WEB) tracking = 'attitude';
   state.tracking = tracking; state.ground = null;     // 'init' | 'good' | 'limited' while world tracking
 
   // ---------- Voice (same on/off setting as the map page) ----------
@@ -400,6 +402,7 @@
       if (!cam) return;
       var camSys = sceneEl.systems['zappar-camera'];
       if (camSys && camSys.camera && camSys.camera.pipeline) state.cameraFrames = camSys.camera.pipeline.frameNumber();
+      else if (WEB && window.WEBCAM) state.cameraFrames = window.WEBCAM.state.frames;
 
       cam.getWorldPosition(this.p);
       cam.getWorldDirection(this.dir);
@@ -477,6 +480,20 @@
   }
   function setupTracking() {
     var sc = document.querySelector('a-scene'), cam = $('cam'), anchor = $('anchor'), ground = $('ground');
+    if (WEB) {
+      // Start screen: the camera and (on iPhone) the motion sensors need a tap. Everything else is as in attitude mode.
+      var begin = function () {
+        $('start-btn').disabled = true; $('start-btn').textContent = 'Starting…';
+        window.WEBCAM.motion().then(function () { hookCompass(); return window.WEBCAM.start(); }).then(function () {
+          $('start').classList.add('hidden');
+        }).catch(function () {
+          $('start-btn').disabled = false; $('start-btn').textContent = 'Try again';
+          $('start-err').textContent = window.WEBCAM.state.error || 'The camera could not start.'; $('start-err').classList.remove('hidden');
+        });
+      };
+      $('start-btn').onclick = begin;
+      return;
+    }
     if (tracking === 'world') {
       ground.setAttribute('zappar-ground', 'enabled', true);
       cam.setAttribute('zappar-camera', { poseMode: 'anchor-origin' });
@@ -606,9 +623,12 @@
   function updateStatus() {
     var Z = window.ZapparAFrame, ZT = Z && Z.ZapparThreeForAFrame, appClip = null;
     try { appClip = Z && Z.isAppClip ? Z.isAppClip() : null; } catch (e) { appClip = null; }
-    row('st-zappar', !!Z, Z ? 'loaded' + (ZT && ZT.browserIncompatible() ? ' · browser NOT supported' : '') + (appClip === true ? ' · inside App Clip' : appClip === false ? ' · in browser' : '') : 'not loaded');
+    if (WEB) row('st-zappar', true, 'web (no Zappar) · camera + motion sensors + compass + GPS');
+    else row('st-zappar', !!Z, Z ? 'loaded' + (ZT && ZT.browserIncompatible() ? ' · browser NOT supported' : '') + (appClip === true ? ' · inside App Clip' : appClip === false ? ' · in browser' : '') : 'not loaded');
     var sc = document.querySelector('a-scene'), camSys = sc && sc.systems['zappar-camera'], perm = camSys && camSys.permissionGranted;
-    row('st-camera', state.cameraFrames > 0 ? true : perm === false ? false : null,
+    if (WEB) row('st-camera', state.cameraFrames > 0 ? true : window.WEBCAM.state.error ? false : null,
+      state.cameraFrames > 0 ? 'running (' + state.cameraFrames + ' frames)' : window.WEBCAM.state.error || 'tap Start the camera');
+    else row('st-camera', state.cameraFrames > 0 ? true : perm === false ? false : null,
       state.cameraFrames > 0 ? 'running (' + state.cameraFrames + ' frames)' : perm === undefined ? 'waiting for permission' : perm ? 'permission OK, no frames yet' : 'permission denied');
     row('st-motion', state.orientEvents > 0 ? true : null, state.orientEvents > 0 ? state.orientEvents + ' sensor readings' : 'no readings yet');
     row('st-compass', state.compass !== null ? true : state.headingSrc ? null : false,
@@ -649,6 +669,7 @@
     $('track-mode').onclick = function () { setTracking(next[tracking]); };
     $('track-mode').textContent = 'Switch to ' + names[next[tracking]];
     $('track-reset').classList.toggle('hidden', tracking === 'attitude');
+    if (WEB) { $('track-mode').classList.add('hidden'); $('track-reset').classList.add('hidden'); }
     $('compass-btn').onclick = hookCompass;
     $('compass-hint').onclick = hookCompass;
     // iOS (and Zappar's App Clip) only give compass readings after a tap: ask on the first tap anywhere.

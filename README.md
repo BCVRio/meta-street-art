@@ -8,7 +8,8 @@ This is a staged rebuild: each milestone is tested on a real phone before the ne
 | Page | What it does | Status |
 | --- | --- | --- |
 | `index.html`, map | Animated title page (waits for the ZapWorks screen) ("Follow the art.", Begin now plays the spray-can sound logo and "Welcome to Spray Path"), OpenStreetMap map, live GPS, walking tours, turn-by-turn directions (route on the map, next-turn card, full step list, voice prompts, re-routing when you go off route), arrival stories, demo walk | Built |
-| `ar.html`, AR | Zappar camera with **instant world tracking** (6DoF: the dots stay on the pavement as you walk and pan; rotation-only fallback for demo walks), a trail of glowing pink dots along the walking route, a 3D pink guide arrow low on the screen (so you can hold the phone low), turn-by-turn labels matching the map, arrival story, status panel | **Milestone 2**: test on iPhone |
+| `ar-web.html`, AR (spraypath.bcvr.io) | No Zappar: the phone's camera behind a transparent A-Frame scene, orientation from the motion sensors, heading from the compass, position from GPS (rotation-only tracking). Same dots, arrow, routing, voice, reports. Hosted on GitHub Pages (`scripts/package-web.sh` → `dist/web`, branch `gh-pages`) | Built |
+| `ar.html`, AR (ZapWorks) | Zappar camera with **instant world tracking** (6DoF: the dots stay on the pavement as you walk and pan; rotation-only fallback for demo walks), a trail of glowing pink dots along the walking route, a 3D pink guide arrow low on the screen (so you can hold the phone low), turn-by-turn labels matching the map, arrival story, status panel | **Milestone 2**: test on iPhone |
 
 Next milestones, each only after the last one works on a phone:
 1. Zappar camera + one arrow ✓
@@ -29,7 +30,8 @@ js/report.js        "Something wrong?" reports (gone / changed / wrong place) �
 js/nav.js           Geo maths, OSRM walking routes, voice, compass
 js/map-app.js       Map page logic
 js/splash.js        Title page: animates the key art (assets/title-keyart.webp, made with Higgsfield) and Begin now
-js/ar-app.js        AR: route + turn-by-turn, components sp-world (north + GPS alignment), sp-dots, sp-pointer, sp-arrow, sp-label; status panel
+js/webcam.js        Camera feed + motion-sensor permission for ar-web.html
+js/ar-app.js        AR (both pages): route + turn-by-turn, components sp-world (north + GPS alignment), sp-dots, sp-pointer, sp-arrow, sp-label; status panel
 data/               Per-city street art data built from OpenStreetMap (see tools/data/fetch.md)
 tools/data/         build.py (OSM → per-city JSON + auto tours), fetch-overpass.py, fetch-places.py, merge-wiki.py, rename-untitled.py, apply-reports.py, curated/london.json (hand-written London)
 assets/             Title key art; sounds/welcome.mp3 sound logo (voice made with Higgsfield, spray and chime synthesised)
@@ -52,6 +54,12 @@ tours come from OpenStreetMap (`tourism=artwork`), London's tours are hand-writt
 ZapWorks serves pages with `Cross-Origin-Embedder-Policy: require-corp` and `Cross-Origin-Opener-Policy: same-origin`.
 Under those headers, images from other sites must be requested with CORS (the map tiles use `crossOrigin`), and
 worker scripts need their own COEP header, so `js/worker-shim.js` starts Zappar's workers from `blob:` URLs instead.
+
+## Publish on spraypath.bcvr.io (GitHub Pages)
+
+1. `./scripts/package-web.sh` builds `dist/web` (no Zappar files, `CNAME` = spraypath.bcvr.io).
+2. `./scripts/deploy-web.sh` pushes `dist/web` to the `gh-pages` branch; GitHub Pages serves it with HTTPS.
+3. DNS: a CNAME record `spraypath` → `bcvrio.github.io`.
 
 ## Publish on ZapWorks
 

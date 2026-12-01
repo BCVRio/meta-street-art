@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>SprayPath AR · BCVR Immersive</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <script>window.SP_ENGINE = 'web';</script>
+  <script src="js/errors.js"></script>
+  <!-- Zappar-free AR: the phone's camera in a <video> behind a transparent A-Frame scene, orientation from the
+       motion sensors (A-Frame look-controls), heading from the compass, position from GPS. -->
+  <script src="vendor/aframe/aframe-1.8.0.min.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/webcam.js"></script>
+  <script src="js/ar-app.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000;
+      font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #fff; }
+    .hidden { display: none !important; }
+    #feed { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+    a-scene, .a-canvas { background: transparent !important; }
+    #load-errors { position: fixed; left: 12px; right: 12px; top: calc(60px + env(safe-area-inset-top)); z-index: 50; padding: 12px 14px;
+      border-radius: 14px; background: #3a0d1c; color: #ffd7e3; border: 1px solid #ff3d7f; font-size: 13px; }
+    #load-errors[hidden] { display: none; }
+    #load-errors ul { margin: 6px 0 0 18px; word-break: break-word; }
+    .glass { background: rgba(10,10,16,.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid #2a2a35; }
+    #back { position: fixed; z-index: 20; top: calc(12px + env(safe-area-inset-top)); left: 12px; padding: 10px 14px; border-radius: 999px;
+      color: #fff; text-decoration: none; font-weight: 600; }
+    #status { position: fixed; z-index: 20; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); border-radius: 16px; padding: 12px 14px; }
+    #status header { display: flex; align-items: center; gap: 12px; }
+    #arrow2d { width: 44px; height: 44px; flex: none; border-radius: 50%; background: #ff3d7f; display: grid; place-items: center; transition: transform .2s; }
+    #status h1 { font-size: 15px; margin: 0; flex: 1; }
+    #status h1 small { display: block; font-weight: 400; color: #a0a0ae; font-size: 12px; }
+    #status-toggle { background: none; border: 1px solid #2a2a35; color: #fff; border-radius: 999px; padding: 6px 10px; font: inherit; font-size: 12px; }
+    #status ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+    #status.collapsed ul, #status.collapsed #compass-btn, #status.collapsed .st-actions, #status.collapsed h1 small { display: none; }
+    #status.collapsed { padding: 6px 8px 6px 10px; left: 50%; right: auto; transform: translateX(-50%); border-radius: 999px; min-width: 60%; }
+    #status.collapsed #arrow2d { width: 32px; height: 32px; }
+    #status.collapsed #arrow2d svg { width: 20px; height: 20px; }
+    #status.collapsed h1 { font-size: 14px; white-space: nowrap; }
+    #status.collapsed header { gap: 10px; }
+    .st-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .st-actions button { flex: 1; padding: 9px; border-radius: 12px; border: 1px solid #2a2a35; background: none; color: #fff; font: inherit; font-size: 13px; }
+    #status li { display: flex; gap: 8px; font-size: 13px; }
+    #status li .k { width: 74px; color: #a0a0ae; flex: none; }
+    #status li .v { flex: 1; min-width: 0; word-break: break-word; }
+    #status li::before { content: '●'; color: #ffcf73; }
+    #status li.ok::before { color: #4dff9a; }
+    #status li.bad::before { color: #ff5d7f; }
+    #instr { position: fixed; z-index: 20; top: calc(66px + env(safe-area-inset-top)); left: 12px; right: 12px; padding: 12px 16px;
+      border-radius: 16px; border-left: 5px solid #ff3d7f; }
+    #instr b { display: block; font-size: 20px; line-height: 1.2; }
+    #instr span { display: block; color: #c9c9d4; font-size: 14px; margin-top: 2px; }
+    #compass-hint { position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); white-space: nowrap;
+      bottom: calc(76px + env(safe-area-inset-bottom)); padding: 10px 16px;
+      border-radius: 999px; color: #fff; font: inherit; font-weight: 600; background: rgba(61,214,255,.25); border-color: #3dd6ff; }
+    #demo-badge { position: fixed; z-index: 20; left: 12px; right: 12px; top: calc(150px + env(safe-area-inset-top)); padding: 6px 8px 6px 12px;
+      border-radius: 12px; font-size: 12px; color: #ffcf73; border-color: #ffcf73; display: flex; gap: 10px; align-items: center; }
+    #demo-badge button { flex: none; margin-left: auto; border: 0; border-radius: 999px; padding: 6px 10px; background: #ffcf73; color: #000;
+      font: inherit; font-weight: 700; }
+    #story { margin: 10px 0 0; line-height: 1.45; font-size: 14px; max-height: 30vh; overflow-y: auto; }
+    #story-report { margin-top: 8px; width: 100%; padding: 10px; border-radius: 12px; border: 1px dashed #2a2a35; background: none; color: #a0a0ae; font: inherit; font-size: 13px; }
+    #compass-btn { margin-top: 10px; width: 100%; padding: 10px; border-radius: 12px; border: 0; background: #3dd6ff; color: #000; font: inherit; font-weight: 700; }
+    /* start screen: the camera and sensors need a tap */
+    #start { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #050508; padding: 24px; text-align: center; }
+    #start b { display: block; font-size: 22px; margin-bottom: 8px; }
+    #start p { color: #c9c9d4; max-width: 320px; margin: 0 auto 18px; line-height: 1.45; }
+    #start button { padding: 16px 32px; border-radius: 999px; border: 0; background: #ff3d7f; color: #000; font: inherit; font-weight: 800; font-size: 17px; }
+    #start .err { color: #ff5d7f; margin-top: 14px; font-size: 13px; }
+    #scan { display: none !important; }
+  </style>
+</head>
+<body>
+<div id="load-errors" hidden role="alert"><b>Something went wrong.</b> Please screenshot this and send it over:<ul></ul></div>
+
+<video id="feed" autoplay muted playsinline></video>
+
+<a-scene xr-mode-ui="enabled: false" loading-screen="enabled: false" device-orientation-permission-ui="enabled: false"
+         renderer="colorManagement: true; alpha: true; maxCanvasWidth: 1440; maxCanvasHeight: 1440" background="transparent: true"
+         embedded style="position: fixed; inset: 0; width: 100%; height: 100%;">
+  <!-- Camera turns with the phone (magic window); its field of view is matched to a typical phone camera. -->
+  <a-entity id="cam" camera="fov: 64" look-controls="magicWindowTrackingEnabled: true; touchEnabled: false; mouseEnabled: false; pointerLockEnabled: false" position="0 0 0"></a-entity>
+
+  <a-entity light="type: hemisphere; color: #ffffff; groundColor: #444466; intensity: 2.2"></a-entity>
+  <a-entity light="type: directional; intensity: 1.4" position="2 5 3"></a-entity>
+
+  <!-- The street: east = +X, north = -Z, pavement at y = 0. sp-world lines it up with north and your GPS position. -->
+  <a-entity sp-world>
+    <a-entity sp-dots="color: #ff3d7f"></a-entity>
+  </a-entity>
+
+  <!-- Pink arrow low on the screen, pointing along the route. -->
+  <a-entity sp-pointer>
+    <a-entity sp-arrow="color: #ff3d7f" scale="0.34 0.34 0.34"></a-entity>
+  </a-entity>
+</a-scene>
+
+<div id="start">
+  <div>
+    <b>Ready for AR</b>
+    <p>SprayPath uses your camera, motion sensors and location to draw the pink dots along your route.</p>
+    <button id="start-btn">Start the camera</button>
+    <div id="start-err" class="err hidden"></div>
+  </div>
+</div>
+
+<a id="back" class="glass" href="index.html?nosplash=1">← Map</a>
+<div id="instr" class="glass"><b id="instr-1">Starting AR…</b><span id="instr-2"></span></div>
+<button id="compass-hint" class="glass hidden">🧭 Tap to turn on the compass</button>
+<div id="demo-badge" class="glass hidden">🧪 Demo walk · simulated movement
+  <button id="real-gps">Use my real GPS</button></div>
+
+<section id="status" class="glass collapsed">
+  <header>
+    <div id="arrow2d" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 3l7 9h-4.5v9h-5v-9H5z" fill="#000"/></svg></div>
+    <h1>Follow the pink dots<small>Tap Show for status · screenshot it if something looks wrong</small></h1>
+    <button id="status-toggle">Show</button>
+  </header>
+  <ul>
+    <li id="st-zappar"><span class="k">Engine</span><span class="v">…</span></li>
+    <li id="st-camera"><span class="k">Camera</span><span class="v">…</span></li>
+    <li id="st-motion"><span class="k">Motion</span><span class="v">…</span></li>
+    <li id="st-compass"><span class="k">Compass</span><span class="v">…</span></li>
+    <li id="st-gps"><span class="k">GPS</span><span class="v">…</span></li>
+    <li id="st-track"><span class="k">Tracking</span><span class="v">…</span></li>
+    <li id="st-route"><span class="k">Route</span><span class="v">…</span></li>
+    <li id="st-target"><span class="k">Target</span><span class="v">…</span></li>
+  </ul>
+  <p id="story" class="hidden"></p>
+  <button id="story-report" class="hidden">⚑ Not here any more? Report it</button>
+  <button id="compass-btn" class="hidden">Enable compass</button>
+  <div class="st-actions"><button id="track-reset" class="hidden">Reset tracking</button><button id="track-mode" class="hidden">Switch tracking</button></div>
+</section>
+<!-- elements the shared ar-app.js expects (scan coach is Zappar-only) -->
+<div id="scan" class="hidden"><div id="scan-title"></div><div id="scan-text"></div><div id="scan-fill"></div><button id="scan-skip"></button></div>
+<div id="ground" class="hidden"></div><div id="anchor" class="hidden"></div>
+</body>
+</html>

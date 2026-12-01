@@ -11,7 +11,9 @@
   <script src="js/errors.js"></script>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="preload" href="assets/title-keyart.webp" as="image">
-  <script>document.documentElement.classList.add('splash-open');</script>
+  <script>document.documentElement.classList.add('splash-open');
+    // Which AR engine: Zappar on ZapWorks hosting, the plain web one (ar-web.html) everywhere else; ?engine= overrides.
+    window.SP_ENGINE = new URLSearchParams(location.search).get('engine') || (/zappar\.io$|zapworks/.test(location.hostname) ? 'zappar' : 'web');</script>
   <link rel="preload" href="vendor/fonts/bungee-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     @font-face { font-family: 'Bungee'; src: url('vendor/fonts/bungee-latin.woff2') format('woff2'); font-display: swap; }

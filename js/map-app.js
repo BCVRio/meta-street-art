@@ -281,7 +281,7 @@ window.DATA.ready(function () {
   });
 
   function arLink(id) {
-    var q = 'ar.html?spot=' + encodeURIComponent(id) + '&city=' + encodeURIComponent(DATA.current().id);
+    var q = (window.SP_ENGINE === 'zappar' ? 'ar.html' : 'ar-web.html') + '?spot=' + encodeURIComponent(id) + '&city=' + encodeURIComponent(DATA.current().id);
     if (pos) q += '&lat=' + pos.lat.toFixed(6) + '&lng=' + pos.lng.toFixed(6);
     if (opts.demo) q += '&demo=1';
     return q;
